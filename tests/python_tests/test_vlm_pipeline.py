@@ -1742,6 +1742,25 @@ def test_perf_metrics(
     assert perf_metrics.get_total_image_slice_count() == sum(vlm_raw_metrics.per_image_slice_counts)
 
 
+def test_sdpa_chat_reports_kv_cache_reuse_as_prefix_cache_hits(cat_tensor: openvino.Tensor):
+    # SDPA keeps earlier chat turns in its KV cache. num_input_tokens counts that history, so it must also be
+    # reported as reused, or num_input_tokens - num_prefix_cache_hit_tokens overstates the prefilled tokens.
+    model_path = _get_ov_model("optimum-intel-internal-testing/tiny-random-phi3-vision")
+    pipe = VLMPipeline(model_path, "CPU", ATTENTION_BACKEND="SDPA")
+    config = GenerationConfig(max_new_tokens=5, do_sample=False, ignore_eos=True)
+    pipe.start_chat()
+    try:
+        first = pipe.generate(PROMPTS[0], images=[cat_tensor], generation_config=config).perf_metrics
+        second = pipe.generate(PROMPTS[1], generation_config=config).perf_metrics
+    finally:
+        pipe.finish_chat()
+
+    assert first.get_num_prefix_cache_hit_tokens() == 0
+    reused = second.get_num_prefix_cache_hit_tokens()
+    assert 0 < reused <= first.get_num_input_tokens() + first.get_num_generated_tokens()
+    assert reused < second.get_num_input_tokens()
+
+
 @pytest.mark.transformers_dependent(
     reason="minicpmv, minicpmo is not supported by transformers>=v5; gemma3, llava-next, llava - CVS-186059"
 )

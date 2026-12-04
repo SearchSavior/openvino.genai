@@ -655,6 +655,7 @@ public:
         // Common perf metrics
         auto& res_raw_counters = decoded.perf_metrics.raw_metrics;
         decoded.perf_metrics.num_input_tokens = perf_metrics.num_input_tokens;
+        decoded.perf_metrics.num_prefix_cache_hit_tokens = perf_metrics.num_prefix_cache_hit_tokens;
         decoded.perf_metrics.load_time = this->get_load_time();
         PerfMetrics::emplace_duration(res_raw_counters.generate_durations, generate_start_time, generate_end_time);
         PerfMetrics::emplace_duration(res_raw_counters.detokenization_durations, decode_start_time, decode_end_time);
@@ -900,6 +901,7 @@ public:
         // Common perf metrics
         auto& res_raw_counters = decoded.perf_metrics.raw_metrics;
         decoded.perf_metrics.num_input_tokens = perf_metrics.num_input_tokens;
+        decoded.perf_metrics.num_prefix_cache_hit_tokens = perf_metrics.num_prefix_cache_hit_tokens;
         decoded.perf_metrics.load_time = this->get_load_time();
         PerfMetrics::emplace_duration(res_raw_counters.generate_durations, generate_start_time, generate_end_time);
         PerfMetrics::emplace_duration(res_raw_counters.detokenization_durations, decode_start_time, decode_end_time);
@@ -1131,6 +1133,9 @@ private:
 
         // Update perf metrics with num_input_tokens
         perf_metrics.num_input_tokens = prompt_ids.get_size();
+        // The history already in the KV cache is reused, not prefilled again. Report it as the PA backend reports
+        // its prefix cache hits, so that num_input_tokens - num_prefix_cache_hit_tokens is the prefill size.
+        perf_metrics.num_prefix_cache_hit_tokens = history_size;
 
         SequenceGroup::Ptr sequence_group = std::make_shared<SequenceGroup>(request_id, prompt_ids, generation_config);
         requests.push_back(std::move(sequence_group));
