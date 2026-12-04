@@ -5,6 +5,7 @@
 
 #include "openvino/genai/generation_handle.hpp"
 #include "generation_stream.hpp"
+#include "visual_language/vlm_utils.hpp"
 
 using namespace ov::genai;
 
@@ -86,7 +87,12 @@ std::vector<GenerationOutput> GenerationHandleImpl::read_all() {
 }
 
 PerfMetrics GenerationHandleImpl::get_perf_metrics() const {
-    return m_generation_stream->get_perf_metrics();
+    PerfMetrics metrics = m_generation_stream->get_perf_metrics();
+    // A VLM request reports its input tokens as VLMPipeline does. Text requests keep the whole prompt.
+    if (m_generation_stream->has_vlm_perf_metrics()) {
+        vlm_utils::count_only_prefilled_input_tokens(metrics);
+    }
+    return metrics;
 }
 
 VLMPerfMetrics GenerationHandleImpl::get_vlm_perf_metrics() const {

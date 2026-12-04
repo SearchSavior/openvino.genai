@@ -53,6 +53,7 @@ from optimum.intel.utils.import_utils import is_optimum_version
 from huggingface_hub import snapshot_download
 from openvino_genai import (
     VLMPipeline,
+    PerfMetrics,
     Tokenizer,
     GenerationConfig,
     SchedulerConfig,
@@ -1742,23 +1743,48 @@ def test_perf_metrics(
     assert perf_metrics.get_total_image_slice_count() == sum(vlm_raw_metrics.per_image_slice_counts)
 
 
-def test_sdpa_chat_reports_kv_cache_reuse_as_prefix_cache_hits(cat_tensor: openvino.Tensor):
-    # SDPA keeps earlier chat turns in its KV cache. num_input_tokens counts that history, so it must also be
-    # reported as reused, or num_input_tokens - num_prefix_cache_hit_tokens overstates the prefilled tokens.
+def _prompt_tokens(perf_metrics: PerfMetrics) -> int:
+    # num_input_tokens counts only the prefilled tokens; the tokens reused from a cache make up the rest of the prompt.
+    return perf_metrics.get_num_input_tokens() + perf_metrics.get_num_prefix_cache_hit_tokens()
+
+
+# Long enough to span several KV cache blocks, so that the PA prefix cache always restores part of it.
+LONG_PROMPT = " ".join(["The quick brown fox jumps over the lazy dog."] * 20) + " " + PROMPTS[0]
+
+
+@pytest.mark.parametrize("backend", ATTENTION_BACKEND)
+def test_chat_num_input_tokens_excludes_reused_tokens(backend: str, cat_tensor: openvino.Tensor):
+    # The second turn reuses the first one: PA restores it from the prefix cache, SDPA keeps it in its KV cache.
+    # Counting it as input would inflate num_input_tokens / TTFT, the prefill throughput.
     model_path = _get_ov_model("optimum-intel-internal-testing/tiny-random-phi3-vision")
-    pipe = VLMPipeline(model_path, "CPU", ATTENTION_BACKEND="SDPA")
+    pipe = VLMPipeline(model_path, "CPU", ATTENTION_BACKEND=backend)
     config = GenerationConfig(max_new_tokens=5, do_sample=False, ignore_eos=True)
     pipe.start_chat()
     try:
-        first = pipe.generate(PROMPTS[0], images=[cat_tensor], generation_config=config).perf_metrics
+        first = pipe.generate(LONG_PROMPT, images=[cat_tensor], generation_config=config).perf_metrics
         second = pipe.generate(PROMPTS[1], generation_config=config).perf_metrics
     finally:
         pipe.finish_chat()
 
     assert first.get_num_prefix_cache_hit_tokens() == 0
-    reused = second.get_num_prefix_cache_hit_tokens()
-    assert 0 < reused <= first.get_num_input_tokens() + first.get_num_generated_tokens()
-    assert reused < second.get_num_input_tokens()
+    assert second.get_num_prefix_cache_hit_tokens() > 0
+    assert second.get_num_input_tokens() > 0
+    # The second prompt holds the whole first turn, so only the reused part can make it count fewer tokens.
+    assert _prompt_tokens(second) > _prompt_tokens(first)
+    assert second.get_num_input_tokens() < _prompt_tokens(second)
+
+
+def test_pa_repeated_request_num_input_tokens_excludes_prefix_cache_hits(cat_tensor: openvino.Tensor):
+    model_path = _get_ov_model("optimum-intel-internal-testing/tiny-random-phi3-vision")
+    pipe = VLMPipeline(model_path, "CPU", ATTENTION_BACKEND="PA")
+    config = GenerationConfig(max_new_tokens=5, do_sample=False, ignore_eos=True)
+    first = pipe.generate(LONG_PROMPT, images=[cat_tensor], generation_config=config).perf_metrics
+    second = pipe.generate(LONG_PROMPT, images=[cat_tensor], generation_config=config).perf_metrics
+
+    assert first.get_num_prefix_cache_hit_tokens() == 0
+    assert second.get_num_prefix_cache_hit_tokens() > 0
+    assert _prompt_tokens(second) == first.get_num_input_tokens()
+    assert 0 < second.get_num_input_tokens() < first.get_num_input_tokens()
 
 
 @pytest.mark.transformers_dependent(
@@ -3069,7 +3095,7 @@ def test_cdpruner_functionality(ov_pipe_model: VlmModelInfo, cat_tensor: openvin
     baseline_config.pruning_ratio = 0
     baseline_result = ov_pipe.generate(PROMPTS[0], images=[cat_tensor], generation_config=baseline_config)
     assert baseline_result.perf_metrics is not None, "Baseline performance metrics should be available"
-    baseline_input_tokens = baseline_result.perf_metrics.get_num_input_tokens()
+    baseline_input_tokens = _prompt_tokens(baseline_result.perf_metrics)
     if pruning_ratio == 0:
         result = baseline_result
     else:
@@ -3082,15 +3108,15 @@ def test_cdpruner_functionality(ov_pipe_model: VlmModelInfo, cat_tensor: openvin
 
     if pruning_ratio > 0:
         # Verify pruning was actually applied: pruned run must process fewer input tokens than baseline
-        assert result.perf_metrics.get_num_input_tokens() < baseline_input_tokens, (
+        assert _prompt_tokens(result.perf_metrics) < baseline_input_tokens, (
             f"Pruned result (ratio={pruning_ratio}) should have fewer input tokens than baseline, "
-            f"got {result.perf_metrics.get_num_input_tokens()} vs {baseline_input_tokens}"
+            f"got {_prompt_tokens(result.perf_metrics)} vs {baseline_input_tokens}"
         )
     else:
         # Verify no pruning: token count must equal baseline
-        assert result.perf_metrics.get_num_input_tokens() == baseline_input_tokens, (
+        assert _prompt_tokens(result.perf_metrics) == baseline_input_tokens, (
             f"Unpruned result (ratio=0) should have the same input tokens as baseline, "
-            f"got {result.perf_metrics.get_num_input_tokens()} vs {baseline_input_tokens}"
+            f"got {_prompt_tokens(result.perf_metrics)} vs {baseline_input_tokens}"
         )
 
 
@@ -3113,7 +3139,7 @@ def test_cdpruner_chat_mode(ov_pipe_model: VlmModelInfo, cat_tensor: openvino.Te
     finally:
         ov_pipe.finish_chat()
     assert baseline_result.perf_metrics is not None, "Baseline performance metrics should be available"
-    baseline_input_tokens = baseline_result.perf_metrics.get_num_input_tokens()
+    baseline_input_tokens = _prompt_tokens(baseline_result.perf_metrics)
 
     generation_config = _setup_generation_config(ov_pipe, max_new_tokens=20, do_sample=False)
     generation_config.pruning_ratio = 25
@@ -3137,9 +3163,9 @@ def test_cdpruner_chat_mode(ov_pipe_model: VlmModelInfo, cat_tensor: openvino.Te
 
     # Verify pruning was actually applied on the first vision turn.
     assert result1.perf_metrics is not None, "Performance metrics should be available for turn 1"
-    assert result1.perf_metrics.get_num_input_tokens() < baseline_input_tokens, (
+    assert _prompt_tokens(result1.perf_metrics) < baseline_input_tokens, (
         "CDPruner chat turn 1 should process fewer input tokens than the unpruned baseline, "
-        f"got {result1.perf_metrics.get_num_input_tokens()} vs {baseline_input_tokens}"
+        f"got {_prompt_tokens(result1.perf_metrics)} vs {baseline_input_tokens}"
     )
 
 
@@ -3273,7 +3299,7 @@ def test_cdpruner_with_visual_inputs(
     baseline_result = ov_pipe.generate(prompt, **vision_kwargs, generation_config=baseline_config)
     assert baseline_result.texts[0].strip() != "", f"Baseline result ({modality}) should not be empty"
     assert baseline_result.perf_metrics is not None, "Baseline performance metrics should be available"
-    baseline_input_tokens = baseline_result.perf_metrics.get_num_input_tokens()
+    baseline_input_tokens = _prompt_tokens(baseline_result.perf_metrics)
 
     # Pruned run.
     generation_config = _setup_generation_config(ov_pipe, max_new_tokens=25, do_sample=False)
@@ -3282,12 +3308,12 @@ def test_cdpruner_with_visual_inputs(
     assert result.texts[0].strip() != "", f"Pruned result ({modality}) should not be empty"
     assert result.perf_metrics is not None, "Performance metrics should be available"
 
-    # Pruning removes 30% of *visual* tokens only. get_num_input_tokens() returns the total
+    # Pruning removes 30% of *visual* tokens only. _prompt_tokens() returns the total
     # token count (text + visual), so the total reduction is less than pruning_ratio and depends
     # on the visual-to-text token ratio of the model. A strict `<` check is the correct bound.
-    assert result.perf_metrics.get_num_input_tokens() < baseline_input_tokens, (
+    assert _prompt_tokens(result.perf_metrics) < baseline_input_tokens, (
         f"Pruned result ({modality}) should have fewer input tokens than baseline, "
-        f"got {result.perf_metrics.get_num_input_tokens()} vs {baseline_input_tokens}"
+        f"got {_prompt_tokens(result.perf_metrics)} vs {baseline_input_tokens}"
     )
 
 
@@ -3321,7 +3347,7 @@ def test_cdpruner_continuous_batching_chat_mode(
     finally:
         ov_continuous_batching_pipe_qwen2vl.finish_chat()
     assert baseline_result.perf_metrics is not None, "Baseline performance metrics should be available"
-    baseline_input_tokens = baseline_result.perf_metrics.get_num_input_tokens()
+    baseline_input_tokens = _prompt_tokens(baseline_result.perf_metrics)
 
     generation_config = GenerationConfig()
     generation_config.max_new_tokens = 10
@@ -3350,9 +3376,9 @@ def test_cdpruner_continuous_batching_chat_mode(
     )
     # Verify pruning was actually applied on the first vision turn
     assert result1_obj.perf_metrics is not None, "Performance metrics should be available for turn 1"
-    assert result1_obj.perf_metrics.get_num_input_tokens() < baseline_input_tokens, (
+    assert _prompt_tokens(result1_obj.perf_metrics) < baseline_input_tokens, (
         "CDPruner chat turn 1 should process fewer input tokens than the unpruned baseline, "
-        f"got {result1_obj.perf_metrics.get_num_input_tokens()} vs {baseline_input_tokens}"
+        f"got {_prompt_tokens(result1_obj.perf_metrics)} vs {baseline_input_tokens}"
     )
 
 
@@ -3376,7 +3402,7 @@ def test_cdpruner_continuous_batching_chat_history(
         [baseline_history], images=[[cat_tensor]], generation_config=[baseline_config]
     )[0]
     assert baseline_result.perf_metrics is not None, "Baseline performance metrics should be available"
-    baseline_input_tokens = baseline_result.perf_metrics.get_num_input_tokens()
+    baseline_input_tokens = _prompt_tokens(baseline_result.perf_metrics)
 
     # Reset pipeline state after baseline so pruned run starts with clean cache.
     ov_continuous_batching_pipe_qwen2vl.finish_chat()
@@ -3417,9 +3443,9 @@ def test_cdpruner_continuous_batching_chat_history(
     )
     # Verify pruning was actually applied on the first vision turn
     assert result1_obj.perf_metrics is not None, "Performance metrics should be available for turn 1"
-    assert result1_obj.perf_metrics.get_num_input_tokens() < baseline_input_tokens, (
+    assert _prompt_tokens(result1_obj.perf_metrics) < baseline_input_tokens, (
         "CDPruner chat history turn 1 should process fewer input tokens than the unpruned baseline, "
-        f"got {result1_obj.perf_metrics.get_num_input_tokens()} vs {baseline_input_tokens}"
+        f"got {_prompt_tokens(result1_obj.perf_metrics)} vs {baseline_input_tokens}"
     )
 
 
@@ -4229,7 +4255,7 @@ def test_vlm_sdpa_history_replay_after_interruption(gemma3_chat_pipeline, interr
         assert cancelled.perf_metrics.get_num_generated_tokens() < config.max_new_tokens
     actual = pipeline.generate(history, generation_config=config)
     assert actual.texts == expected.texts
-    assert actual.perf_metrics.get_num_input_tokens() == expected.perf_metrics.get_num_input_tokens()
+    assert _prompt_tokens(actual.perf_metrics) == _prompt_tokens(expected.perf_metrics)
 
 
 @pytest.mark.parametrize("chat_api", ["start_chat", "ChatHistory"])

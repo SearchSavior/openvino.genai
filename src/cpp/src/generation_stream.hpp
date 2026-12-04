@@ -142,6 +142,11 @@ public:
         m_vlm_perf_metrics = std::move(vlm_perf_metrics);
     }
 
+    bool has_vlm_perf_metrics() {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return m_vlm_perf_metrics.has_value();
+    }
+
     std::optional<VLMPerfMetrics> get_vlm_perf_metrics() {
         std::lock_guard<std::mutex> lock(m_mutex);
         return m_vlm_perf_metrics;

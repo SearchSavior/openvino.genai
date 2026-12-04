@@ -23,6 +23,13 @@ struct OPENVINO_GENAI_EXPORTS VLMRawPerfMetrics {
     std::vector<size_t> per_image_slice_counts;
 };
 
+/**
+ * @brief Performance metrics of a VLM generate call.
+ *
+ * num_input_tokens counts only the prompt tokens the prefill computed, so num_input_tokens / TTFT is the prefill
+ * throughput. Prompt tokens reused from the prefix cache (PA backend) or from the KV cache of earlier chat turns
+ * (SDPA backend) are counted in num_prefix_cache_hit_tokens instead; the prompt length is the sum of the two.
+ */
 struct OPENVINO_GENAI_EXPORTS VLMPerfMetrics : public PerfMetrics {
     /** @brief Mean and standard deviation of preparation of embeddings in milliseconds */
     MeanStdPair prepare_embeddings_duration;

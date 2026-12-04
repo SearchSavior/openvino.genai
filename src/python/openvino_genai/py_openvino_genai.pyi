@@ -6717,6 +6717,10 @@ class VLMPerfMetrics(PerfMetrics):
     
         Structure with raw performance metrics for each generation before any statistics are calculated.
     
+        num_input_tokens counts only the prompt tokens the prefill computed, so num_input_tokens / TTFT is the prefill
+        throughput. Prompt tokens reused from the prefix cache (PA backend) or from the KV cache of earlier chat turns
+        (SDPA backend) are counted in num_prefix_cache_hit_tokens instead; the prompt length is the sum of the two.
+    
         :param get_prepare_embeddings_duration: Returns mean and standard deviation of embeddings preparation duration in milliseconds
         :type get_prepare_embeddings_duration: MeanStdPair
     

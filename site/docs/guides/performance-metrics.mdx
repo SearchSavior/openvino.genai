@@ -122,6 +122,8 @@ For an input prompt containing `N` tokens and a matching cached prefix containin
 
 When multiple `PerfMetrics` objects are added, their prefix cache hit token counts are summed, consistent with the input and generated token counters.
 
+`VLMPipeline` reports input tokens differently: its input token count excludes the reused tokens and counts only the `N - K` tokens the prefill computed, so dividing it by TTFT gives the prefill throughput. Reused tokens come from the prefix cache with the PA backend, and from the KV cache of earlier chat turns with the SDPA backend. Either way they are counted as prefix cache hits, and the prompt length is the sum of the two counts.
+
 ## Speculative Decoding Metrics
 
 Pipelines with speculative decoding enabled expose additional metrics through `SDPerModelsPerfMetrics` in `extended_perf_metrics`.

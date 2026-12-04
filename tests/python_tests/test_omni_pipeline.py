@@ -1858,7 +1858,7 @@ class TestOmniPipelineRealModel:
         )
 
         assert len(multimodal.texts) == 1, "greedy decode must produce exactly one sequence"
-        assert multimodal.perf_metrics.get_num_input_tokens() > text_only.perf_metrics.get_num_input_tokens(), (
+        assert prompt_tokens(multimodal) > prompt_tokens(text_only), (
             f"{modality} placeholders must expand the prompt; an unchanged input token count means "
             "the media never reached preprocessing"
         )
@@ -2202,9 +2202,11 @@ def audio_run(pipe: VLMPipeline, prompt: str, audios: list[openvino.Tensor]) -> 
     return pipe.generate(prompt, audios=audios, generation_config=audio_generation_config())
 
 
-def num_input_tokens(results: VLMDecodedResults) -> int:
-    # A method, not a property: `perf_metrics.num_input_tokens` raises AttributeError.
-    return results.perf_metrics.get_num_input_tokens()
+def prompt_tokens(results: VLMDecodedResults) -> int:
+    # num_input_tokens counts only the prefilled tokens; the prefix cache can restore the rest of the prompt.
+    # Methods, not properties: `perf_metrics.num_input_tokens` raises AttributeError.
+    metrics = results.perf_metrics
+    return metrics.get_num_input_tokens() + metrics.get_num_prefix_cache_hit_tokens()
 
 
 def audio_encodings(results: VLMDecodedResults) -> int:
@@ -2213,11 +2215,11 @@ def audio_encodings(results: VLMDecodedResults) -> int:
 
 def assert_pad_delta(hi: VLMDecodedResults, lo: VLMDecodedResults, expected_delta: int, what: str) -> None:
     __tracebackhide__ = True
-    actual = num_input_tokens(hi) - num_input_tokens(lo)
+    actual = prompt_tokens(hi) - prompt_tokens(lo)
     assert actual == expected_delta, (
         f"{what}: expected the token count to grow by {expected_delta} when only the audio tensor "
         f"changes under a byte-identical prompt, got {actual} "
-        f"(hi={num_input_tokens(hi)}, lo={num_input_tokens(lo)})"
+        f"(hi={prompt_tokens(hi)}, lo={prompt_tokens(lo)})"
     )
 
 
@@ -2233,7 +2235,7 @@ def test_audio_prepend_equals_explicit_tag_at_front(qwen3_omni_pipe_pa: VLMPipel
     explicit = audio_run(qwen3_omni_pipe_pa, audio_tag(0) + "Describe", [audio_1s_tensor])
 
     assert implicit.texts == explicit.texts
-    assert num_input_tokens(implicit) == num_input_tokens(explicit)
+    assert prompt_tokens(implicit) == prompt_tokens(explicit)
 
 
 @pytest.mark.real_models
@@ -2270,7 +2272,7 @@ def test_audio_universal_append_matches_native_tag(qwen3_omni_pipe_pa: VLMPipeli
     native = audio_run(qwen3_omni_pipe_pa, "Describe this: " + NATIVE_AUDIO_TAG, [audio_1s_tensor])
 
     assert universal.texts == native.texts
-    assert num_input_tokens(universal) == num_input_tokens(native)
+    assert prompt_tokens(universal) == prompt_tokens(native)
 
 
 @pytest.mark.real_models
@@ -2304,7 +2306,7 @@ def test_audio_universal_interleaved_matches_native_tag(
     native = audio_run(qwen3_omni_pipe_pa, "text " + NATIVE_AUDIO_TAG + " more text", [audio_1s_tensor])
 
     assert universal.texts == native.texts
-    assert num_input_tokens(universal) == num_input_tokens(native)
+    assert prompt_tokens(universal) == prompt_tokens(native)
 
 
 @pytest.mark.real_models
@@ -2346,7 +2348,7 @@ def test_audio_two_universal_tags_match_native_tags(
     native = audio_run(qwen3_omni_pipe_pa, "A " + NATIVE_AUDIO_TAG + " B " + NATIVE_AUDIO_TAG, audios)
 
     assert universal.texts == native.texts
-    assert num_input_tokens(universal) == num_input_tokens(native)
+    assert prompt_tokens(universal) == prompt_tokens(native)
 
 
 @pytest.mark.real_models
@@ -2373,7 +2375,7 @@ def test_audio_two_indices_order_matters(
     forward = audio_run(qwen3_omni_pipe_pa, "A " + audio_tag(0) + " B " + audio_tag(1), audios)
     swapped = audio_run(qwen3_omni_pipe_pa, "A " + audio_tag(1) + " B " + audio_tag(0), audios)
 
-    assert num_input_tokens(forward) == num_input_tokens(swapped)
+    assert prompt_tokens(forward) == prompt_tokens(swapped)
 
     # Same-skeleton differential: byte-identical prompt, only the second tensor's duration changes,
     # so the token delta must be exactly that audio's pad-count delta.
@@ -2454,7 +2456,7 @@ def test_audio_empty_list_adds_no_pads(qwen3_omni_pipe_pa: VLMPipeline):
     with_empty_list = audio_run(qwen3_omni_pipe_pa, "Describe", [])
     without_argument = qwen3_omni_pipe_pa.generate("Describe", generation_config=audio_generation_config())
 
-    assert num_input_tokens(with_empty_list) == num_input_tokens(without_argument)
+    assert prompt_tokens(with_empty_list) == prompt_tokens(without_argument)
     assert audio_encodings(with_empty_list) == 0
 
 
@@ -2562,7 +2564,7 @@ def test_audio_stale_across_turns(
     )
     with_long = audio_conversation(qwen3_omni_pipe_pa, turns(audio_8s_tensor), max_new_tokens=STALE_TURN_MAX_NEW_TOKENS)
 
-    measured = num_input_tokens(with_short[1]) - num_input_tokens(with_long[1])
+    measured = prompt_tokens(with_short[1]) - prompt_tokens(with_long[1])
     expected = short_pads - long_pads
     assert abs(measured - expected) <= 2, (
         f"turn 2 differs by {measured} tokens, expected {expected} +-2. A difference near "
@@ -2625,7 +2627,7 @@ def test_audio_multipart_matches_string_history(qwen3_omni_pipe_pa: VLMPipeline,
     )
 
     assert multipart.texts == string_form.texts
-    assert num_input_tokens(multipart) == num_input_tokens(string_form)
+    assert prompt_tokens(multipart) == prompt_tokens(string_form)
 
 
 @pytest.mark.real_models
@@ -2644,7 +2646,7 @@ def test_audio_multipart_audio_first(qwen3_omni_pipe_pa: VLMPipeline, audio_1s_t
     )
 
     assert multipart.texts == string_form.texts
-    assert num_input_tokens(multipart) == num_input_tokens(string_form)
+    assert prompt_tokens(multipart) == prompt_tokens(string_form)
 
 
 @pytest.mark.real_models
@@ -2657,7 +2659,7 @@ def test_audio_multipart_audio_only(qwen3_omni_pipe_pa: VLMPipeline, audio_1s_te
     string_form = audio_history_run(qwen3_omni_pipe_pa, [{"role": "user", "content": audio_tag(0)}], [audio_1s_tensor])
 
     assert multipart.texts == string_form.texts
-    assert num_input_tokens(multipart) == num_input_tokens(string_form)
+    assert prompt_tokens(multipart) == prompt_tokens(string_form)
 
 
 @pytest.mark.real_models
@@ -2792,8 +2794,8 @@ def assert_batch_matches_single_runs(batch: list[VLMDecodedResults], singles: li
     __tracebackhide__ = True
     for item, single in zip(batch, singles, strict=True):
         assert item.texts == single.texts
-        assert num_input_tokens(item) == num_input_tokens(single)
-    assert num_input_tokens(batch[0]) != num_input_tokens(batch[1]), "the two audios must differ in length"
+        assert prompt_tokens(item) == prompt_tokens(single)
+    assert prompt_tokens(batch[0]) != prompt_tokens(batch[1]), "the two audios must differ in length"
 
 
 @pytest.mark.real_models
@@ -2838,7 +2840,7 @@ def test_audio_cb_positional_images_stay_images(
         [prompt], images=[[image]], videos=[[]], generation_config=config, audios_batches=[[audio_1s_tensor]]
     )
     assert positional[0].texts == by_keyword[0].texts
-    assert num_input_tokens(positional[0]) == num_input_tokens(by_keyword[0])
+    assert prompt_tokens(positional[0]) == prompt_tokens(by_keyword[0])
 
 
 @pytest.mark.real_models
@@ -2852,7 +2854,7 @@ def test_audio_cb_chat_history_leaves_prompt_calls_stateless(
     first = cb_audio_run(qwen3_omni_cb, [prompt], [audio_1s_tensor])
     second = cb_audio_run(qwen3_omni_cb, [prompt], [audio_1s_tensor])
     assert first[0].texts == second[0].texts
-    assert num_input_tokens(first[0]) == num_input_tokens(second[0])
+    assert prompt_tokens(first[0]) == prompt_tokens(second[0])
 
 
 @pytest.mark.real_models

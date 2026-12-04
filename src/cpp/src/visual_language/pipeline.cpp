@@ -1131,10 +1131,9 @@ private:
         std::fill_n(prompt_ids.data<int64_t>(), prompt_ids.get_size(), m_tokenizer.get_pad_token_id());
         std::copy(tokenized_history.begin(), tokenized_history.end(), prompt_ids.data<int64_t>());
 
-        // Update perf metrics with num_input_tokens
-        perf_metrics.num_input_tokens = prompt_ids.get_size();
-        // The history already in the KV cache is reused, not prefilled again. Report it as the PA backend reports
-        // its prefix cache hits, so that num_input_tokens - num_prefix_cache_hit_tokens is the prefill size.
+        // Only the new embeddings are prefilled: the history already in the KV cache is reused. Report it as the PA
+        // backend reports its prefix cache hits, so that num_input_tokens / TTFT is the prefill throughput.
+        perf_metrics.num_input_tokens = inputs_embeds_size;
         perf_metrics.num_prefix_cache_hit_tokens = history_size;
 
         SequenceGroup::Ptr sequence_group = std::make_shared<SequenceGroup>(request_id, prompt_ids, generation_config);

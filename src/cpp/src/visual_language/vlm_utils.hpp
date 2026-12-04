@@ -38,6 +38,19 @@ inline void update_image_slice_counts(VLMPerfMetrics& metrics, const std::vector
     }
 }
 
+/// @brief Make num_input_tokens count only the prompt tokens the prefill computed, so that dividing it by TTFT gives
+/// the prefill throughput. Tokens restored from the prefix cache cost no prefill: they stay in
+/// num_prefix_cache_hit_tokens, and the prompt length is the sum of the two. Call once per result.
+inline void count_only_prefilled_input_tokens(PerfMetrics& metrics) {
+    OPENVINO_ASSERT(metrics.num_prefix_cache_hit_tokens <= metrics.num_input_tokens,
+                    "Prefix cache hit tokens (",
+                    metrics.num_prefix_cache_hit_tokens,
+                    ") exceed the prompt length (",
+                    metrics.num_input_tokens,
+                    ")");
+    metrics.num_input_tokens -= metrics.num_prefix_cache_hit_tokens;
+}
+
 /// @brief Rebase conversation-absolute media indices onto one turn's encoded list. Asserts rather
 /// than wrapping: a size_t underflow here would index far out of bounds instead of failing.
 inline void rebase_media_sequence(std::vector<size_t>& sequence, size_t base_id) {

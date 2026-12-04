@@ -547,6 +547,7 @@ ContinuousBatchingPipeline::IContinuousBatchingPipeline::generate(
         auto result = encoded_results[i];
         VLMDecodedResults gen_result;
         gen_result.perf_metrics = VLMPerfMetrics(result.perf_metrics);
+        vlm_utils::count_only_prefilled_input_tokens(gen_result.perf_metrics);
         gen_result.extended_perf_metrics = result.extended_perf_metrics;
 
         gen_result.perf_metrics.vlm_raw_metrics = vlm_perf_metrics[i].vlm_raw_metrics;
@@ -831,6 +832,7 @@ ContinuousBatchingPipeline::IContinuousBatchingPipeline::generate(
         auto result = encoded_results.at(i);
         VLMDecodedResults gen_result;
         gen_result.perf_metrics = VLMPerfMetrics(result.perf_metrics);
+        vlm_utils::count_only_prefilled_input_tokens(gen_result.perf_metrics);
         gen_result.extended_perf_metrics = result.extended_perf_metrics;
 
         gen_result.perf_metrics.vlm_raw_metrics = vlm_perf_metrics[i].vlm_raw_metrics;
