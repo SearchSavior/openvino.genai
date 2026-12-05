@@ -13,6 +13,7 @@
 #include "visual_language/qwen3_vl/classes.hpp"
 #include "visual_language/qwen3_5/classes.hpp"
 #include "visual_language/qwen4_exp/classes.hpp"
+#include "visual_language/qwen4_moe/classes.hpp"
 #include "visual_language/qwen3_omni/classes.hpp"
 #include "visual_language/phi3_vision/classes.hpp"
 #include "visual_language/phi4mm/classes.hpp"
@@ -148,6 +149,8 @@ VisionEncoder::Ptr VisionEncoder::create(const std::filesystem::path& model_dir,
         return std::make_shared<VisionEncoderQwen3VL>(model_dir, device, properties);
     } else if (model_type == VLMModelType::QWEN4_EXP) {
         return std::make_shared<VisionEncoderQwen4_Exp>(model_dir, device, properties);
+    } else if (model_type == VLMModelType::QWEN4_MOE) {
+        return std::make_shared<VisionEncoderQwen4Moe>(model_dir, device, properties);
     } else if (model_type == VLMModelType::QWEN3_5 || model_type == VLMModelType::QWEN3_5_MOE) {
         return std::make_shared<VisionEncoderQwen3_5>(model_dir, device, properties);
     } else if (model_type == VLMModelType::QWEN3_OMNI) {
@@ -211,6 +214,8 @@ VisionEncoder::Ptr VisionEncoder::create(
         return std::make_shared<VisionEncoderQwen3VL>(models_map, config_dir_path, device, device_config);
     } else if (model_type == VLMModelType::QWEN4_EXP) {
         return std::make_shared<VisionEncoderQwen4_Exp>(models_map, config_dir_path, device, device_config);
+    } else if (model_type == VLMModelType::QWEN4_MOE) {
+        return std::make_shared<VisionEncoderQwen4Moe>(models_map, config_dir_path, device, device_config);
     } else if (model_type == VLMModelType::QWEN3_5 || model_type == VLMModelType::QWEN3_5_MOE) {
         return std::make_shared<VisionEncoderQwen3_5>(models_map, config_dir_path, device, device_config);
     } else if (model_type == VLMModelType::QWEN3_OMNI) {

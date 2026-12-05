@@ -154,4 +154,23 @@ void merge_audio_embeddings(ov::Tensor& input_embeds,
                             const std::vector<size_t>& audios_sequence,
                             int64_t audio_token_id);
 
+/// @brief Marks the vision encoders built on the current thread as taking preprocessed pixels.
+///
+/// Encoders of the Qwen2-VL family fuse image preprocessing (resize, normalization, patching) into the
+/// vision embeddings model by default, so they take raw u8 images. While a scope is alive on the constructing
+/// thread they compile the vision embeddings model as exported instead, so it takes `pixel_values` that the
+/// caller preprocessed already, for example with the Hugging Face image processor in Python. Only the vision
+/// embeddings model changes: the language, merger and position models compile exactly as they do without it.
+/// Qwen4MoePipeline opens one around building its backend.
+class ExternalVisionPreprocessScope {
+public:
+    ExternalVisionPreprocessScope();
+    ~ExternalVisionPreprocessScope();
+    ExternalVisionPreprocessScope(const ExternalVisionPreprocessScope&) = delete;
+    ExternalVisionPreprocessScope& operator=(const ExternalVisionPreprocessScope&) = delete;
+
+    /// @brief True while a scope is alive on the calling thread.
+    static bool active();
+};
+
 }  // namespace ov::genai::vlm_utils

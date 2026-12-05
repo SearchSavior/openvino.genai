@@ -23,6 +23,17 @@ public:
     EncodedImage encode(const ov::Tensor& image, const ov::AnyMap& config_map) override;
     EncodedVideo encode_frames(const std::vector<ov::Tensor>& frames) override;
 
+    /// @brief True when the vision embeddings model was compiled as exported, without the fused image
+    /// preprocessing, which is the case when it was built inside a vlm_utils::ExternalVisionPreprocessScope
+    /// or with VISION_PREPROCESS=CPP. Only then does encode_pixel_values() work.
+    bool takes_pixel_values() const;
+
+    /// @brief Runs the vision embeddings model on patches the caller preprocessed already.
+    /// @param pixel_values f32 [grid_t * grid_h * grid_w, channels * temporal_patch_size * patch_size^2], with rows
+    /// in the order the Hugging Face Qwen2-VL image and video processors emit them.
+    /// @return The patch embeddings [grid_t * grid_h * grid_w, hidden_size], owned by the caller.
+    ov::Tensor encode_pixel_values(const ov::Tensor& pixel_values);
+
 protected:
     // Loads processor configuration while deferring model compilation to subclasses.
     VisionEncoderQwen2VL(const std::filesystem::path& config_dir, ConfigOnlyTag);

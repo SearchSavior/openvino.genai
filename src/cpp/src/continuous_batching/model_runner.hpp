@@ -492,14 +492,16 @@ public:
             }
         }
 
-        // Detect model output names for hidden state handling (Qwen3-Omni)
+        // Detect model output names for hidden state handling (Qwen3-Omni, Qwen4 MTP).
+        // Check every tensor name: transformations can merge an output with an intermediate tensor, and
+        // get_any_name() then returns that one (the Qwen4 MTP head's next_hidden_states also reads as e.g. "514").
         for (const auto& output : compiled_model.outputs()) {
-            const auto& name = output.get_any_name();
-            if (name == "hidden_states") {
+            const auto& names = output.get_names();
+            if (names.count("hidden_states")) {
                 m_has_hidden_states_output = true;
-            } else if (name == "intermediate_hidden_states") {
+            } else if (names.count("intermediate_hidden_states")) {
                 m_has_intermediate_hidden_states_output = true;
-            } else if (name == "next_hidden_states") {
+            } else if (names.count("next_hidden_states")) {
                 m_has_next_hidden_states_output = true;
             }
         }

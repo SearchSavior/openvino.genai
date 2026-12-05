@@ -48,6 +48,13 @@ from .py_openvino_genai import (
     VideoMetadata,
 )
 
+# Qwen4-MoE pipeline (images and videos preprocessed in Python, see openvino_genai.qwen4_moe)
+from .py_openvino_genai import (
+    Qwen4MoePipeline,
+    Qwen4MoeVisionConfig,
+    Qwen4MoeVisionInput,
+)
+
 # Omni pipeline (Qwen3-Omni, LFM3-Omni text + speech)
 
 from .py_openvino_genai import (
