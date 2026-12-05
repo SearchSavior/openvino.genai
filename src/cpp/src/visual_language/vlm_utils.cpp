@@ -9,6 +9,24 @@
 
 namespace ov::genai::vlm_utils {
 
+namespace {
+
+thread_local size_t external_vision_preprocess_depth = 0;
+
+}  // namespace
+
+ExternalVisionPreprocessScope::ExternalVisionPreprocessScope() {
+    ++external_vision_preprocess_depth;
+}
+
+ExternalVisionPreprocessScope::~ExternalVisionPreprocessScope() {
+    --external_vision_preprocess_depth;
+}
+
+bool ExternalVisionPreprocessScope::active() {
+    return external_vision_preprocess_depth > 0;
+}
+
 std::vector<std::variant<ov::Tensor, size_t>> split_tokenize(const std::string& text,
                                                              ov::genai::Tokenizer& tokenizer,
                                                              const std::regex& native_pattern) {

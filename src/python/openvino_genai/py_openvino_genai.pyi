@@ -5,7 +5,7 @@ from __future__ import annotations
 import collections.abc
 import openvino._pyopenvino
 import typing
-__all__: list[str] = ['ASRDecodedResultChunk', 'ASRDecodedResults', 'ASRForcedAligner', 'ASRGenerationConfig', 'ASRPerfMetrics', 'ASRPipeline', 'ASRRawPerfMetrics', 'Adapter', 'AdapterConfig', 'AdaptiveRKVConfig', 'AggregationMode', 'AutoencoderKL', 'AutoencoderKLLTX2Audio', 'AutoencoderKLLTX2Video', 'AutoencoderKLLTXVideo', 'CLIPTextModel', 'CLIPTextModelWithProjection', 'CacheEvictionConfig', 'ChatHistory', 'ContinuousBatchingPipeline', 'CppStdGenerator', 'DecodedResults', 'DeepSeekR1ReasoningIncrementalParser', 'DeepSeekR1ReasoningParser', 'EmbedResult', 'EmbeddingPipeline', 'EncodedGenerationResult', 'EncodedResults', 'ExtendedPerfMetrics', 'Flux2Transformer2DModel', 'FluxTransformer2DModel', 'GGUFTokenizer', 'Gemma3TextEncoder', 'GenerationConfig', 'GenerationFinishReason', 'GenerationHandle', 'GenerationOutput', 'GenerationResult', 'GenerationStatus', 'Generator', 'Image2ImagePipeline', 'Image2VideoPipeline', 'ImageGenerationConfig', 'ImageGenerationPerfMetrics', 'IncrementalParser', 'InpaintingPipeline', 'KVCrushAnchorPointMode', 'KVCrushConfig', 'LESPredictor', 'LLMPipeline', 'LTX2TextConnectors', 'LTX2VideoTransformer3DModel', 'LTX2Vocoder', 'LTXVideoTransformer3DModel', 'Llama3JsonToolParser', 'Llama3PythonicToolParser', 'MeanStdPair', 'OmniDecodedResults', 'OmniPipeline', 'OmniSpeechStreamerBase', 'OmniStreamerBase', 'OmniTalkerSpeechConfig', 'OmniTextSourceBase', 'Parser', 'PerfMetrics', 'Phi4ReasoningIncrementalParser', 'Phi4ReasoningParser', 'PipelineMetrics', 'Qwen2_5_VLForConditionalGeneration', 'Qwen3TextEncoder', 'Qwen3VLForConditionalGeneration', 'QwenImage21Transformer2DModel', 'QwenImageTransformer2DModel', 'RawImageGenerationPerfMetrics', 'RawPerfMetrics', 'ReasoningIncrementalParser', 'ReasoningParser', 'SD3Transformer2DModel', 'SDPerModelsPerfMetrics', 'SDPerfMetrics', 'Scheduler', 'SchedulerConfig', 'SparseAttentionConfig', 'SparseAttentionMode', 'SpeechGenerationConfig', 'SpeechGenerationPerfMetrics', 'SpeechOutputMode', 'StopCriteria', 'StreamerBase', 'StreamingStatus', 'StructuralTagItem', 'StructuralTagsConfig', 'StructuredOutputConfig', 'SummaryStats', 'T5EncoderModel', 'Talker', 'TalkerBase', 'TalkerPerfMetrics', 'TalkerResults', 'TaylorSeerCacheConfig', 'Text2ImagePipeline', 'Text2SpeechDecodedResults', 'Text2SpeechPipeline', 'Text2VideoPipeline', 'TextEmbeddingPipeline', 'TextParserStreamer', 'TextRerankPipeline', 'TextStreamer', 'TokenizedInputs', 'Tokenizer', 'TorchGenerator', 'UNet2DConditionModel', 'VLLMParserWrapper', 'VLMDecodedResults', 'VLMPerfMetrics', 'VLMPipeline', 'VLMPipelineBase', 'VLMRawPerfMetrics', 'VideoGenerationConfig', 'VideoGenerationPerfMetrics', 'VideoGenerationResult', 'VideoMetadata', 'WhisperDecodedResultChunk', 'WhisperDecodedResults', 'WhisperGenerationConfig', 'WhisperPerfMetrics', 'WhisperPipeline', 'WhisperRawPerfMetrics', 'WhisperWordTiming', 'ZImageTransformer2DModel', 'draft_model', 'get_version']
+__all__: list[str] = ['ASRDecodedResultChunk', 'ASRDecodedResults', 'ASRForcedAligner', 'ASRGenerationConfig', 'ASRPerfMetrics', 'ASRPipeline', 'ASRRawPerfMetrics', 'Adapter', 'AdapterConfig', 'AdaptiveRKVConfig', 'AggregationMode', 'AutoencoderKL', 'AutoencoderKLLTX2Audio', 'AutoencoderKLLTX2Video', 'AutoencoderKLLTXVideo', 'CLIPTextModel', 'CLIPTextModelWithProjection', 'CacheEvictionConfig', 'ChatHistory', 'ContinuousBatchingPipeline', 'CppStdGenerator', 'DecodedResults', 'DeepSeekR1ReasoningIncrementalParser', 'DeepSeekR1ReasoningParser', 'EmbedResult', 'EmbeddingPipeline', 'EncodedGenerationResult', 'EncodedResults', 'ExtendedPerfMetrics', 'Flux2Transformer2DModel', 'FluxTransformer2DModel', 'GGUFTokenizer', 'Gemma3TextEncoder', 'GenerationConfig', 'GenerationFinishReason', 'GenerationHandle', 'GenerationOutput', 'GenerationResult', 'GenerationStatus', 'Generator', 'Image2ImagePipeline', 'Image2VideoPipeline', 'ImageGenerationConfig', 'ImageGenerationPerfMetrics', 'IncrementalParser', 'InpaintingPipeline', 'KVCrushAnchorPointMode', 'KVCrushConfig', 'LESPredictor', 'LLMPipeline', 'LTX2TextConnectors', 'LTX2VideoTransformer3DModel', 'LTX2Vocoder', 'LTXVideoTransformer3DModel', 'Llama3JsonToolParser', 'Llama3PythonicToolParser', 'MeanStdPair', 'OmniDecodedResults', 'OmniPipeline', 'OmniSpeechStreamerBase', 'OmniStreamerBase', 'OmniTalkerSpeechConfig', 'OmniTextSourceBase', 'Parser', 'PerfMetrics', 'Phi4ReasoningIncrementalParser', 'Phi4ReasoningParser', 'PipelineMetrics', 'Qwen2_5_VLForConditionalGeneration', 'Qwen3TextEncoder', 'Qwen3VLForConditionalGeneration', 'Qwen4MoePipeline', 'Qwen4MoeVisionConfig', 'Qwen4MoeVisionInput', 'QwenImage21Transformer2DModel', 'QwenImageTransformer2DModel', 'RawImageGenerationPerfMetrics', 'RawPerfMetrics', 'ReasoningIncrementalParser', 'ReasoningParser', 'SD3Transformer2DModel', 'SDPerModelsPerfMetrics', 'SDPerfMetrics', 'Scheduler', 'SchedulerConfig', 'SparseAttentionConfig', 'SparseAttentionMode', 'SpeechGenerationConfig', 'SpeechGenerationPerfMetrics', 'SpeechOutputMode', 'StopCriteria', 'StreamerBase', 'StreamingStatus', 'StructuralTagItem', 'StructuralTagsConfig', 'StructuredOutputConfig', 'SummaryStats', 'T5EncoderModel', 'Talker', 'TalkerBase', 'TalkerPerfMetrics', 'TalkerResults', 'TaylorSeerCacheConfig', 'Text2ImagePipeline', 'Text2SpeechDecodedResults', 'Text2SpeechPipeline', 'Text2VideoPipeline', 'TextEmbeddingPipeline', 'TextParserStreamer', 'TextRerankPipeline', 'TextStreamer', 'TokenizedInputs', 'Tokenizer', 'TorchGenerator', 'UNet2DConditionModel', 'VLLMParserWrapper', 'VLMDecodedResults', 'VLMPerfMetrics', 'VLMPipeline', 'VLMPipelineBase', 'VLMRawPerfMetrics', 'VideoGenerationConfig', 'VideoGenerationPerfMetrics', 'VideoGenerationResult', 'VideoMetadata', 'WhisperDecodedResultChunk', 'WhisperDecodedResults', 'WhisperGenerationConfig', 'WhisperPerfMetrics', 'WhisperPipeline', 'WhisperRawPerfMetrics', 'WhisperWordTiming', 'ZImageTransformer2DModel', 'draft_model', 'get_version']
 class ASRDecodedResultChunk:
     """
     
@@ -4168,6 +4168,110 @@ class Qwen3VLForConditionalGeneration:
         """
         Set run_vision_tower=False only after infer() has encoded the same condition images.
         """
+class Qwen4MoePipeline:
+    """
+    
+        Qwen4-MoE (model_type qwen4_moe) generation pipeline that takes images and videos preprocessed in Python.
+    
+        The language model, vision merger, position and n-gram models are built exactly as VLMPipeline builds them for the
+        same folder, device and properties (attention backend, graph transformations, compile properties). The vision
+        embeddings model is compiled without the image preprocessing VLMPipeline fuses into it, because its input is
+        already preprocessed.
+    """
+    def __init__(self, models_path: os.PathLike | str | bytes, device: str = 'CPU', **kwargs) -> None:
+        """
+                        Qwen4MoePipeline constructor.
+                        models_path (os.PathLike): Folder with the exported Qwen4-MoE model.
+                        device (str): Device to run the model on (e.g., CPU, GPU).
+                        kwargs: Pipeline and device properties, as VLMPipeline takes them.
+        """
+    @typing.overload
+    def generate(self, prompt: str, images: collections.abc.Sequence[Qwen4MoeVisionInput] = [], videos: collections.abc.Sequence[Qwen4MoeVisionInput] = [], generation_config: openvino_genai.py_openvino_genai.GenerationConfig | None = None, streamer: collections.abc.Callable[[str], int | None] | openvino_genai.py_openvino_genai.StreamerBase | None = None, **kwargs) -> VLMDecodedResults:
+        """
+            Generates a response with preprocessed images and videos.
+        
+            :param prompt: The prompt, or a ChatHistory. Mark each image with <|vision_start|><|image_pad|><|vision_end|> and
+                each video with <|vision_start|><|video_pad|><|vision_end|>; tags pair with inputs in order. Untagged inputs
+                are prepended.
+            :param images: Preprocessed images.
+            :param videos: Preprocessed videos.
+            :param generation_config: Generation config. Defaults to the pipeline's.
+            :param streamer: A streamer callback or StreamerBase.
+            :param kwargs: GenerationConfig fields to override.
+            :return: VLMDecodedResults
+        """
+    @typing.overload
+    def generate(self, history: ChatHistory, images: collections.abc.Sequence[Qwen4MoeVisionInput] = [], videos: collections.abc.Sequence[Qwen4MoeVisionInput] = [], generation_config: openvino_genai.py_openvino_genai.GenerationConfig | None = None, streamer: collections.abc.Callable[[str], int | None] | openvino_genai.py_openvino_genai.StreamerBase | None = None, **kwargs) -> VLMDecodedResults:
+        """
+            Generates a response with preprocessed images and videos.
+        
+            :param prompt: The prompt, or a ChatHistory. Mark each image with <|vision_start|><|image_pad|><|vision_end|> and
+                each video with <|vision_start|><|video_pad|><|vision_end|>; tags pair with inputs in order. Untagged inputs
+                are prepended.
+            :param images: Preprocessed images.
+            :param videos: Preprocessed videos.
+            :param generation_config: Generation config. Defaults to the pipeline's.
+            :param streamer: A streamer callback or StreamerBase.
+            :param kwargs: GenerationConfig fields to override.
+            :return: VLMDecodedResults
+        """
+    def get_generation_config(self) -> GenerationConfig:
+        ...
+    def get_tokenizer(self) -> Tokenizer:
+        ...
+    def get_vision_config(self) -> Qwen4MoeVisionConfig:
+        ...
+    def set_generation_config(self, config: GenerationConfig) -> None:
+        ...
+class Qwen4MoeVisionConfig:
+    """
+    Static shape parameters of the Qwen4-MoE vision tower.
+    """
+    def __init__(self) -> None:
+        ...
+    @property
+    def merge_size(self) -> int:
+        ...
+    @merge_size.setter
+    def merge_size(self, arg0: typing.SupportsInt) -> None:
+        ...
+    @property
+    def patch_dim(self) -> int:
+        ...
+    @property
+    def patch_size(self) -> int:
+        ...
+    @patch_size.setter
+    def patch_size(self, arg0: typing.SupportsInt) -> None:
+        ...
+    @property
+    def temporal_patch_size(self) -> int:
+        ...
+    @temporal_patch_size.setter
+    def temporal_patch_size(self, arg0: typing.SupportsInt) -> None:
+        ...
+class Qwen4MoeVisionInput:
+    """
+    
+        One image or video preprocessed outside OpenVINO GenAI, for Qwen4MoePipeline.
+    
+        pixel_values: float32 [grid_t * grid_h * grid_w, 3 * temporal_patch_size * patch_size ** 2], an openvino.Tensor
+            or any array numpy accepts: the `pixel_values` (image) or `pixel_values_videos` (video) rows of this one input,
+            as the Hugging Face Qwen2-VL image processor or Qwen3-VL video processor returns them.
+        grid_thw: (grid_t, grid_h, grid_w), the matching `image_grid_thw` or `video_grid_thw` row. grid_t is 1 for an image.
+        metadata: videos only. fps of the source and source indices of the sampled frames, used for the frame timestamps
+            of the prompt. Empty frames_indices number the frames 0..N-1, and fps 0 is read as 24.
+    """
+    metadata: VideoMetadata
+    pixel_values: openvino._pyopenvino.Tensor
+    def __init__(self, pixel_values: typing.Any, grid_thw: typing.Annotated[collections.abc.Sequence[typing.SupportsInt], "FixedSize(3)"], metadata: openvino_genai.py_openvino_genai.VideoMetadata | None = None) -> None:
+        ...
+    @property
+    def grid_thw(self) -> typing.Annotated[list[int], "FixedSize(3)"]:
+        ...
+    @grid_thw.setter
+    def grid_thw(self, arg0: typing.Annotated[collections.abc.Sequence[typing.SupportsInt], "FixedSize(3)"]) -> None:
+        ...
 class QwenImage21Transformer2DModel:
     """
     QwenImage21Transformer2DModel class.

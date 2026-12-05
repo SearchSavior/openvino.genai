@@ -40,6 +40,7 @@ set_target_properties(${TARGET_NAME} PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/openvino_genai/>"
 )
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/__init__.py"
+          "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/qwen4_moe.py"
           "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/__init__.pyi"
           "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/py_openvino_genai.pyi"
      DESTINATION "${CMAKE_BINARY_DIR}/openvino_genai/")
@@ -70,6 +71,7 @@ if(py_rpaths)
 endif()
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/__init__.py"
+              "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/qwen4_moe.py"
               "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/__init__.pyi"
               "${CMAKE_CURRENT_SOURCE_DIR}/openvino_genai/py_openvino_genai.pyi"
         DESTINATION python/openvino_genai

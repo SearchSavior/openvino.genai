@@ -23,6 +23,7 @@
 #include "openvino/op/concat.hpp"
 
 #include "visual_language/vl_sdpa_transformations.hpp"
+#include "visual_language/vlm_utils.hpp"
 
 namespace ov::genai {
 
@@ -665,11 +666,16 @@ bool check_vision_preprocess_env() {
     return !(env && std::string(env) == "CPP");
 }
 
+// Pixels preprocessed outside GenAI need the vision embeddings model as exported, without the fused preprocessing.
+static bool use_fused_vision_preprocess() {
+    return check_vision_preprocess_env() && !vlm_utils::ExternalVisionPreprocessScope::active();
+}
+
 VisionEncoderQwen2VL::VisionEncoderQwen2VL(const std::filesystem::path& model_dir,
                                            const std::string& device,
                                            const ov::AnyMap properties)
     : VisionEncoder(model_dir, ConfigOnlyTag{}),
-      use_ov_vision_preprocess(check_vision_preprocess_env()) {
+      use_ov_vision_preprocess(use_fused_vision_preprocess()) {
     auto model_org = utils::singleton_core().read_model(model_dir / "openvino_vision_embeddings_model.xml");
     m_ireq_queue_vision_encoder = create_vision_encoder_ireq(
         model_org, m_processor_config, device, properties, use_ov_vision_preprocess);
@@ -680,7 +686,7 @@ VisionEncoderQwen2VL::VisionEncoderQwen2VL(const ModelsMap& models_map,
                                            const std::string& device,
                                            const ov::AnyMap properties)
     : VisionEncoder(models_map, config_dir_path, ConfigOnlyTag{}),
-      use_ov_vision_preprocess(check_vision_preprocess_env()) {
+      use_ov_vision_preprocess(use_fused_vision_preprocess()) {
     const auto& [vision_encoder_model, vision_encoder_weights] =
         utils::get_model_weights_pair(models_map, "vision_embeddings");
     auto model_org = utils::singleton_core().read_model(vision_encoder_model, vision_encoder_weights);
@@ -939,6 +945,34 @@ void VisionEncoderQwen2VL::encode_frames_with_config(
         encode_func({frames[i]}, config, encoded_video.video_features, encoded_video.resized_source_size, encoded_video.frame_num, frame_id);
         frame_id++;
     }
+}
+
+bool VisionEncoderQwen2VL::takes_pixel_values() const {
+    return !use_ov_vision_preprocess;
+}
+
+ov::Tensor VisionEncoderQwen2VL::encode_pixel_values(const ov::Tensor& pixel_values) {
+    OPENVINO_ASSERT(takes_pixel_values(),
+        "The vision embeddings model was compiled with fused image preprocessing, so it takes raw u8 images, "
+        "not preprocessed pixel_values. Load the model with Qwen4MoePipeline to pass pixel_values.");
+    const ov::Shape& shape = pixel_values.get_shape();
+    const ProcessorConfig& config = m_processor_config;
+    const size_t patch_dim = 3 * config.temporal_patch_size * config.patch_size * config.patch_size;
+    OPENVINO_ASSERT(pixel_values.get_element_type() == ov::element::f32,
+        "pixel_values must be f32, got ", pixel_values.get_element_type());
+    OPENVINO_ASSERT(shape.size() == 2 && shape[0] > 0 && shape[1] == patch_dim,
+        "pixel_values must have shape [num_patches, ", patch_dim, "] (3 * temporal_patch_size * patch_size^2 from "
+        "preprocessor_config.json), got ", shape);
+
+    CircularBufferQueueElementGuard<ov::InferRequest> infer_request_guard(m_ireq_queue_vision_encoder.get());
+    ov::InferRequest& encoder = infer_request_guard.get();
+    encoder.set_tensor("hidden_states", pixel_values);
+    encoder.infer();
+    // The output tensor belongs to the infer request, which goes back to the pool when the guard is released.
+    const ov::Tensor& output = encoder.get_output_tensor();
+    ov::Tensor embeddings(output.get_element_type(), output.get_shape());
+    output.copy_to(embeddings);
+    return embeddings;
 }
 
 InputsEmbedderQwen2VL::InputsEmbedderQwen2VL(
